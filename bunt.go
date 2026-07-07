@@ -3,8 +3,8 @@ package queue
 import (
 	"fmt"
 	"github.com/tidwall/buntdb"
-	"time"
 	"strings"
+	"time"
 )
 
 // BuntBackend provides BuntDB-based backend to manage queues.
@@ -32,11 +32,10 @@ func NewBuntBackend(path string) (*BuntBackend, error) {
 // NewBuntBackendFromDB creates new BuntBackend from bunt.DB object.
 func NewBuntBackendFromDB(db *buntdb.DB) *BuntBackend {
 	var key string
-	var err error
 
-	db.View(func(tx *buntdb.Tx) error {
-		key, err = tx.Get("baseKey")
-		return err
+	_ = db.View(func(tx *buntdb.Tx) error {
+		key, _ = tx.Get("baseKey")
+		return nil
 	})
 
 	b := &BuntBackend{db: db, key: key}
@@ -62,7 +61,7 @@ func (b *BuntBackend) TTL(ttl time.Duration) *BuntBackend {
 }
 
 // Put adds value to the end of a queue.
-func (b *BuntBackend) Put(queueName string, value interface{}) error {
+func (b *BuntBackend) Put(queueName string, value any) error {
 	data, err := b.codec.Marshal(value)
 
 	if err != nil {
@@ -72,11 +71,15 @@ func (b *BuntBackend) Put(queueName string, value interface{}) error {
 	return b.db.Update(func(tx *buntdb.Tx) error {
 		b.key = increaseString(b.key)
 		key := fmt.Sprintf("%s:%s", queueName, b.key)
-		tx.Set("baseKey", b.key, nil)
+
+		if _, _, err = tx.Set("baseKey", b.key, nil); err != nil {
+			return err
+		}
+
 		var opts *buntdb.SetOptions
 
 		if b.ttl > 0 {
-			opts = &buntdb.SetOptions{Expires:true, TTL:b.ttl}
+			opts = &buntdb.SetOptions{Expires: true, TTL: b.ttl}
 		}
 
 		_, _, err = tx.Set(key, string(data), opts)
@@ -85,7 +88,7 @@ func (b *BuntBackend) Put(queueName string, value interface{}) error {
 }
 
 // Get removes the first element from a queue and put it in the value pointed to by v
-func (b *BuntBackend) Get(queueName string, v interface{}) error {
+func (b *BuntBackend) Get(queueName string, v any) error {
 	queueName += ":"
 	var value string
 	var k string

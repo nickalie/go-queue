@@ -1,7 +1,7 @@
 package queue
 
 import (
-	"github.com/go-stomp/stomp"
+	"github.com/go-stomp/stomp/v3"
 )
 
 // StompBackend provides stomp-based backend to manage queues.
@@ -30,7 +30,7 @@ func (b *StompBackend) Codec(c Codec) *StompBackend {
 }
 
 // Put adds value to the end of a queue.
-func (b *StompBackend) Put(queueName string, value interface{}) error {
+func (b *StompBackend) Put(queueName string, value any) error {
 	data, err := b.codec.Marshal(value)
 
 	if err != nil {
@@ -41,14 +41,14 @@ func (b *StompBackend) Put(queueName string, value interface{}) error {
 }
 
 // Get removes the first element from a queue and put it in the value pointed to by v
-func (b *StompBackend) Get(queueName string, v interface{}) error {
+func (b *StompBackend) Get(queueName string, v any) error {
 	sub, err := b.conn.Subscribe(queueName, stomp.AckClientIndividual)
 
 	if err != nil {
 		return err
 	}
 
-	defer sub.Unsubscribe()
+	defer func() { _ = sub.Unsubscribe() }()
 	msg := <-sub.C
 	err = b.conn.Ack(msg)
 

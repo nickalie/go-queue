@@ -23,7 +23,7 @@ func (suite *BuntTestSuite) SetupTest() {
 		}
 	}
 
-	os.Remove("data.db")
+	_ = os.Remove("data.db")
 
 	b, err := NewBuntBackend("data.db")
 

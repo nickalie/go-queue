@@ -10,7 +10,7 @@ func TestNewJSONCodec(t *testing.T) {
 	expected := randMap(100)
 	js, err := c.Marshal(&expected)
 	assert.Nil(t, err)
-	actual := make(map[string]interface{})
+	actual := make(map[string]any)
 	err = c.Unmarshal(js, &actual)
 	assert.Nil(t, err)
 	assert.Equal(t, expected, actual)

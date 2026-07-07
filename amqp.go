@@ -1,6 +1,10 @@
 package queue
 
-import "github.com/streadway/amqp"
+import (
+	"context"
+
+	amqp "github.com/rabbitmq/amqp091-go"
+)
 
 // AMQPBackend provides AMQP-based backend to manage queues.
 // https://en.wikipedia.org/wiki/Advanced_Message_Queuing_Protocol
@@ -30,7 +34,7 @@ func (b *AMQPBackend) Codec(c Codec) *AMQPBackend {
 }
 
 // Put adds value to the end of a queue.
-func (b *AMQPBackend) Put(queueName string, value interface{}) error {
+func (b *AMQPBackend) Put(queueName string, value any) error {
 	data, err := b.codec.Marshal(value)
 
 	if err != nil {
@@ -43,7 +47,7 @@ func (b *AMQPBackend) Put(queueName string, value interface{}) error {
 		return err
 	}
 
-	defer ch.Close()
+	defer func() { _ = ch.Close() }()
 
 	q, err := ch.QueueDeclare(
 		queueName, // name
@@ -58,7 +62,8 @@ func (b *AMQPBackend) Put(queueName string, value interface{}) error {
 		return err
 	}
 
-	return ch.Publish(
+	return ch.PublishWithContext(
+		context.Background(),
 		"",     // exchange
 		q.Name, // routing key
 		false,  // mandatory
@@ -70,14 +75,14 @@ func (b *AMQPBackend) Put(queueName string, value interface{}) error {
 }
 
 // Get removes the first element from a queue and put it in the value pointed to by v
-func (b *AMQPBackend) Get(queueName string, v interface{}) error {
+func (b *AMQPBackend) Get(queueName string, v any) error {
 	ch, err := b.conn.Channel()
 
 	if err != nil {
 		return err
 	}
 
-	defer ch.Close()
+	defer func() { _ = ch.Close() }()
 
 	q, err := ch.QueueDeclare(
 		queueName, // name

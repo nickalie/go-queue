@@ -12,7 +12,7 @@ type FSTestSuite struct {
 }
 
 func (suite *FSTestSuite) SetupTest() {
-	os.RemoveAll("data")
+	_ = os.RemoveAll("data")
 	b, err := NewFSBackend("data")
 
 	if err != nil {

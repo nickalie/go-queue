@@ -3,7 +3,7 @@ package queue
 import (
 	"bytes"
 	"errors"
-	"io/ioutil"
+	"io/fs"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -44,7 +44,7 @@ func (b *FSBackend) Interval(interval time.Duration) *FSBackend {
 }
 
 // Put adds value to the end of a queue.
-func (b *FSBackend) Put(queueName string, value interface{}) error {
+func (b *FSBackend) Put(queueName string, value any) error {
 	path := filepath.Join(b.path, queueName)
 
 	err := os.MkdirAll(path, 0777)
@@ -66,14 +66,14 @@ func (b *FSBackend) Put(queueName string, value interface{}) error {
 	data, err := b.codec.Marshal(value)
 
 	if err != nil {
-		l.unlock()
+		_ = l.unlock()
 		return err
 	}
 
-	err = ioutil.WriteFile(fileName, data, 0777)
+	err = os.WriteFile(fileName, data, 0777)
 
 	if err != nil {
-		l.unlock()
+		_ = l.unlock()
 		return err
 	}
 
@@ -81,21 +81,26 @@ func (b *FSBackend) Put(queueName string, value interface{}) error {
 }
 
 // Get removes the first element from a queue and put it in the value pointed to by v
-func (b *FSBackend) Get(queueName string, v interface{}) error {
+func (b *FSBackend) Get(queueName string, v any) error {
 	dir := filepath.Join(b.path, queueName)
 
 	var fileName string
 	var l *lock
 
 	for {
-		err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {
-			if info == nil || info.IsDir() || filepath.Ext(path) == ".lock" {
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+
+			if d.IsDir() || filepath.Ext(path) == ".lock" {
 				return nil
 			}
 
-			l, err = getLock(path)
+			var lockErr error
+			l, lockErr = getLock(path)
 
-			if err != nil {
+			if lockErr != nil {
 				return nil
 			}
 
@@ -122,11 +127,11 @@ func (b *FSBackend) RemoveQueue(queueName string) error {
 	return os.RemoveAll(dir)
 }
 
-func (b *FSBackend) readFile(l *lock, fileName string, value interface{}) error {
-	data, err := ioutil.ReadFile(fileName)
+func (b *FSBackend) readFile(l *lock, fileName string, value any) error {
+	data, err := os.ReadFile(fileName)
 
 	if err != nil {
-		l.unlock()
+		_ = l.unlock()
 		return err
 	}
 
@@ -160,10 +165,10 @@ func getLock(path string) (*lock, error) {
 	}
 
 	id := []byte(strconv.FormatUint(rand.Uint64(), 10))
-	err = ioutil.WriteFile(lockFile, id, 0777)
+	err = os.WriteFile(lockFile, id, 0777)
 
 	if err != nil {
-		os.Remove(lockFile)
+		_ = os.Remove(lockFile)
 		return nil, err
 	}
 
@@ -171,15 +176,15 @@ func getLock(path string) (*lock, error) {
 }
 
 func (l *lock) unlock() error {
-	id, err := ioutil.ReadFile(l.path)
+	id, err := os.ReadFile(l.path)
 
 	if err != nil {
-		os.Remove(l.path)
+		_ = os.Remove(l.path)
 		return err
 	}
 
 	if !bytes.Equal(l.id, id) {
-		os.Remove(l.path)
+		_ = os.Remove(l.path)
 		return errLocked
 	}
 

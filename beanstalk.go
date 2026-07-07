@@ -5,18 +5,18 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jolestar/go-commons-pool"
-	"github.com/kr/beanstalk"
+	"github.com/beanstalkd/go-beanstalk"
+	pool "github.com/jolestar/go-commons-pool/v2"
 )
 
 var poolTubes = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &beanstalk.Tube{}
 	},
 }
 
 var poolTubeSets = sync.Pool{
-	New: func() interface{} {
+	New: func() any {
 		return &beanstalk.TubeSet{}
 	},
 }
@@ -43,14 +43,14 @@ func (b *BeanstalkBackend) Codec(c Codec) *BeanstalkBackend {
 }
 
 // Put adds value to the end of a queue.
-func (b *BeanstalkBackend) Put(queueName string, value interface{}) error {
+func (b *BeanstalkBackend) Put(queueName string, value any) error {
 	conn, err := b.getConn()
 
 	if err != nil {
 		return err
 	}
 
-	defer b.pool.ReturnObject(b.poolContext, conn)
+	defer func() { _ = b.pool.ReturnObject(b.poolContext, conn) }()
 
 	data, err := b.codec.Marshal(value)
 
@@ -68,14 +68,14 @@ func (b *BeanstalkBackend) Put(queueName string, value interface{}) error {
 }
 
 // Get removes the first element from a queue and put it in the value pointed to by value
-func (b *BeanstalkBackend) Get(queueName string, value interface{}) error {
+func (b *BeanstalkBackend) Get(queueName string, value any) error {
 	conn, err := b.getConn()
 
 	if err != nil {
 		return err
 	}
 
-	defer b.pool.ReturnObject(b.poolContext, conn)
+	defer func() { _ = b.pool.ReturnObject(b.poolContext, conn) }()
 
 	tube := poolTubeSets.Get().(*beanstalk.TubeSet)
 	defer poolTubeSets.Put(tube)
@@ -127,7 +127,7 @@ func getBeanstalkPool(ctx context.Context, addr string) *pool.ObjectPool {
 	return pool.NewObjectPool(
 		ctx,
 		pool.NewPooledObjectFactory(
-			func(ctx context.Context) (interface{}, error) {
+			func(ctx context.Context) (any, error) {
 				return beanstalk.Dial("tcp", addr)
 			},
 			func(ctx context.Context, object *pool.PooledObject) error {

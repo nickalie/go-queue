@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"errors"
 	"fmt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
@@ -9,7 +10,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-	"errors"
 )
 
 type concurrentStringSlice struct {
@@ -64,7 +64,7 @@ func (suite *baseSuite) TestMulti() {
 	}
 
 	for i := 0; i < consumers; i++ {
-		Put("messages", "done")
+		_ = Put("messages", "done")
 	}
 
 	wg.Wait()
@@ -119,7 +119,7 @@ func (suite *baseSuite) TestMap() {
 	value := randMap(100)
 	err := Put(key, value)
 	assert.Nil(t, err)
-	var result map[string]interface{}
+	var result map[string]any
 	err = Get(key, &result)
 	assert.Nil(t, err)
 	assert.Equal(t, value, result)
@@ -132,7 +132,7 @@ func (suite *baseSuite) TestMapError() {
 	err := Put(key, value)
 	assert.Nil(t, err)
 	value = randMap(100)
-	var result map[string]interface{}
+	var result map[string]any
 	err = Get(key, &result)
 	assert.Nil(t, err)
 	assert.NotEqual(t, value, result)
@@ -231,9 +231,8 @@ func (suite *baseSuite) TestObjectError() {
 	assert.NotNil(t, equalUsers(value, result))
 }
 
-
-func randMap(keys int) map[string]interface{} {
-	m := make(map[string]interface{})
+func randMap(keys int) map[string]any {
+	m := make(map[string]any)
 	for i := 0; i < keys; i++ {
 		d := i % 3
 		if d == 0 {
@@ -300,32 +299,23 @@ func randCompany() testCompany {
 }
 
 func equalUsers(user1, user2 testUser) error {
-	if user1.Name != user2.Name {
-		return errors.New("user names should be equal")
+	checks := []struct {
+		ok  bool
+		msg string
+	}{
+		{user1.Name == user2.Name, "user names should be equal"},
+		{user1.Address == user2.Address, "user addresses should be equal"},
+		{user1.Birthday.Equal(user2.Birthday), "user birthdays should be equal"},
+		{user1.Duration == user2.Duration, "user durations should be equal"},
+		{user1.Count == user2.Count, "user counts should be equal"},
+		{user1.CountFloat == user2.CountFloat, "user countFloats should be equal"},
+		{len(user1.Companies) == len(user2.Companies), "user companies len should be equal"},
 	}
 
-	if user1.Address != user2.Address {
-		return errors.New("user addresses should be equal")
-	}
-
-	if !user1.Birthday.Equal(user2.Birthday) {
-		return errors.New("user birthdays should be equal")
-	}
-
-	if user1.Duration != user2.Duration {
-		return errors.New("user durations should be equal")
-	}
-
-	if user1.Count != user2.Count {
-		return errors.New("user counts should be equal")
-	}
-
-	if user1.CountFloat != user2.CountFloat {
-		return errors.New("user countFloats should be equal")
-	}
-
-	if len(user1.Companies) != len(user2.Companies) {
-		return errors.New("user companies len should be equal")
+	for _, c := range checks {
+		if !c.ok {
+			return errors.New(c.msg)
+		}
 	}
 
 	for i, v := range user1.Companies {
@@ -359,10 +349,6 @@ func equalCompanies(company1, company2 testCompany) error {
 
 const letterBytes = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
 const letterBytesLen = len(letterBytes)
-
-func init() {
-	rand.Seed(time.Now().UnixNano())
-}
 
 func randString(n int) string {
 	b := make([]byte, n)

@@ -2,8 +2,8 @@ package queue
 
 // Backend defines interface to manage queues. ChannelBackend is default.
 type Backend interface {
-	Put(queueName string, value interface{}) error
-	Get(queueName string, value interface{}) error
+	Put(queueName string, value any) error
+	Get(queueName string, value any) error
 	RemoveQueue(queueName string) error
 }
 
@@ -15,12 +15,12 @@ func Use(value Backend) {
 }
 
 // Put adds value to the end of a queue.
-func Put(queueName string, value interface{}) error {
+func Put(queueName string, value any) error {
 	return b.Put(queueName, value)
 }
 
 // Get removes the first element from a queue and put it in the value pointed to by v
-func Get(queueName string, v interface{}) error {
+func Get(queueName string, v any) error {
 	return b.Get(queueName, v)
 }
 
