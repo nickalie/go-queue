@@ -23,22 +23,8 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    services:
-      redis:
-        image: redis:alpine
-        ports:
-          - 6379:6379
-      rabbitmq:
-        image: itzg/rabbitmq-stomp
-        ports:
-          - 5672:5672
-          - 61613:61613
-      beanstalkd:
-        image: schickling/beanstalkd
-        ports:
-          - 11300:11300
-    env:
-      TESTS_HOST: localhost
+    # Service dependencies (Redis, RabbitMQ/STOMP, Beanstalkd) are started per
+    # suite via testcontainers, using the Docker engine preinstalled on the runner.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5

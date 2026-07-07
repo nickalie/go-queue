@@ -1,26 +1,37 @@
 package queue
 
 import (
-	"fmt"
+	"testing"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
-	"os"
-	"testing"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 type BeanstalkTestSuite struct {
 	baseSuite
+	container testcontainers.Container
+	backend   *BeanstalkBackend
+}
+
+func (suite *BeanstalkTestSuite) SetupSuite() {
+	c, addr := startContainer(suite.T(), "docker.io/schickling/beanstalkd", "11300",
+		wait.ForListeningPort("11300/tcp"))
+
+	b, err := NewBeanstalkBackend(addr)
+	suite.Require().NoError(err)
+
+	suite.container = c
+	suite.backend = b
+}
+
+func (suite *BeanstalkTestSuite) TearDownSuite() {
+	terminateContainer(suite.T(), suite.container)
 }
 
 func (suite *BeanstalkTestSuite) SetupTest() {
-	host, _ := os.LookupEnv("TESTS_HOST")
-	b, err := NewBeanstalkBackend(host + ":11300")
-
-	if err != nil {
-		fmt.Printf("beanstalk err: %v\n", err)
-	}
-
-	Use(b)
+	Use(suite.backend)
 }
 
 func TestBeanstalkTestSuite(t *testing.T) {

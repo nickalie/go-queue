@@ -1,27 +1,42 @@
 package queue
 
 import (
-	"fmt"
+	"testing"
+
 	"github.com/go-stomp/stomp/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/suite"
-	"os"
-	"testing"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
 )
 
 type StompTestSuite struct {
 	baseSuite
+	container testcontainers.Container
+	backend   *StompBackend
+}
+
+func (suite *StompTestSuite) SetupSuite() {
+	c, addr := startContainer(suite.T(), "docker.io/itzg/rabbitmq-stomp", "61613",
+		wait.ForLog("Server startup complete"))
+
+	b, err := NewStompBackend(addr, stomp.ConnOpt.Host("/"))
+	suite.Require().NoError(err)
+
+	suite.container = c
+	suite.backend = b
+}
+
+func (suite *StompTestSuite) TearDownSuite() {
+	if suite.backend != nil {
+		_ = suite.backend.Close()
+	}
+
+	terminateContainer(suite.T(), suite.container)
 }
 
 func (suite *StompTestSuite) SetupTest() {
-	host, _ := os.LookupEnv("TESTS_HOST")
-	b, err := NewStompBackend(host+":61613", stomp.ConnOpt.Host("/"))
-
-	if err != nil {
-		fmt.Printf("stomp err: %v\n", err)
-	}
-
-	Use(b)
+	Use(suite.backend)
 }
 
 func TestStompTestSuite(t *testing.T) {
