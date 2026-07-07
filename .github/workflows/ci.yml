@@ -30,6 +30,17 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Pull test images
+        # Pre-pull with retries so a transient registry hiccup (e.g. a Docker Hub
+        # 502) fails here and is retryable, rather than flaking the test run.
+        run: |
+          for img in redis:alpine itzg/rabbitmq-stomp schickling/beanstalkd; do
+            for attempt in 1 2 3; do
+              docker pull "$img" && break
+              echo "retrying pull of $img (attempt $attempt)"
+              sleep 5
+            done
+          done
       - name: Test
         run: go test -v -race -coverprofile=coverage.txt -covermode=atomic ./...
       - name: Upload coverage
