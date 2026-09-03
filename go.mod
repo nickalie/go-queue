@@ -7,7 +7,7 @@ require (
 	github.com/go-stomp/stomp/v3 v3.1.5
 	github.com/gomodule/redigo v1.9.3
 	github.com/jolestar/go-commons-pool/v2 v2.1.2
-	github.com/rabbitmq/amqp091-go v1.12.0
+	github.com/rabbitmq/amqp091-go v1.13.0
 	github.com/stretchr/testify v1.11.1
 	github.com/testcontainers/testcontainers-go v0.43.0
 	github.com/tidwall/buntdb v1.3.2
